@@ -1,0 +1,942 @@
+{
+  "name": "Startup Pitch Arena",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Startup Pitch Arena",
+        "formDescription": "Pitch your final project to our AI panel: Investor, Tech Lead and Growth expert. Best pitches climb the rankings!",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Team Lead Name",
+              "placeholder": "Your full name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Startup Title",
+              "placeholder": "Name of your project",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Problem",
+              "fieldType": "textarea",
+              "placeholder": "Which problem are you solving and for whom?",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Solution",
+              "fieldType": "textarea",
+              "placeholder": "How does your project solve it?",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Tech Used",
+              "placeholder": "Frameworks, languages, APIs"
+            },
+            {
+              "fieldLabel": "Who Will Pay",
+              "placeholder": "Your paying customers"
+            },
+            {
+              "fieldLabel": "Budget Needed",
+              "placeholder": "e.g. PKR 2,000,000"
+            },
+            {
+              "fieldLabel": "Repo or Demo Link",
+              "placeholder": "https://"
+            }
+          ]
+        },
+        "options": {
+          "buttonLabel": "Enter the Arena"
+        }
+      },
+      "id": "67947adc-4884-4ca1-a43a-fa5879f4ec70",
+      "name": "Pitch Submission",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        400
+      ],
+      "webhookId": "9b1e5193-fa2f-4467-a230-e63ee9d1e0e5"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIG =====\nconst OUTPUT_LANGUAGE = 'Hinglish (English with some Roman Urdu words)';\nconst MONEY = 'PKR';\n// ==================\nconst skip = ['submittedAt', 'formMode', 'Team Lead Name'];\nconst f = $input.first().json;\nconst pitchText = Object.keys(f)\n  .filter(k => !skip.includes(k) && String(f[k] ?? '').trim() !== '')\n  .map(k => `- ${k}: ${f[k]}`)\n  .join('\\n');\nreturn [{ json: {\n  teamLead: f['Team Lead Name'] || 'Unknown',\n  title: f['Startup Title'] || 'Untitled Startup',\n  pitchText,\n  lang: OUTPUT_LANGUAGE,\n  money: MONEY\n} }];"
+      },
+      "id": "82fd575d-98a8-464b-8a61-98c880418ffe",
+      "name": "Prepare Pitch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: Investor Agent. You are a venture capitalist who has heard thousands of pitches and protects your money fiercely.\n\nPITCH\n{{ $('Prepare Pitch').first().json.pitchText }}\n\nRate the pitch from 1 to 10 on each of these:\nmarket = how big and reachable the market is\nrevenue = how clearly it can make money\nrisk = how safe the investment is (10 = very safe)\n\nThen decide your vote: \"INVEST\" or \"PASS\".\ncomment = 2 or 3 sentences of investor feedback.\nburn = one witty, light roast line about the pitch (no insults about people).\nLanguage for comment and burn: {{ $('Prepare Pitch').first().json.lang }}.\n\nFormat:\n{\"market\": 0, \"revenue\": 0, \"risk\": 0, \"vote\": \"PASS\", \"comment\": \"\", \"burn\": \"\"}\n\nOutput rules: return one JSON object only, nothing before or after it, no code block.",
+        "batching": {}
+      },
+      "id": "d664a51d-9a58-490d-be35-cf295c83c8e7",
+      "name": "Investor Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: Tech Lead Agent. You are a principal engineer who reviews student and startup codebases and has zero patience for hype.\n\nPITCH\n{{ $('Prepare Pitch').first().json.pitchText }}\n\nRate from 1 to 10:\narchitecture = quality of the technical approach and stack\nfeasibility = can this team realistically build and ship it\ninnovation = how fresh the technical idea is\n\nVote \"INVEST\" or \"PASS\" from an engineering point of view.\ncomment = 2 or 3 sentences of technical review.\nburn = one witty, light engineering roast line (no insults about people).\nLanguage for comment and burn: {{ $('Prepare Pitch').first().json.lang }}.\n\nFormat:\n{\"architecture\": 0, \"feasibility\": 0, \"innovation\": 0, \"vote\": \"PASS\", \"comment\": \"\", \"burn\": \"\"}\n\nOutput rules: return one JSON object only, nothing before or after it, no code block.",
+        "batching": {}
+      },
+      "id": "20ce69e2-e413-4d14-8ff9-aadd98e67301",
+      "name": "Tech Lead Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        768,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Role: Growth Agent. You are a product marketer who decides whether a product is built for real customers or only for a demo day.\n\nPITCH\n{{ $('Prepare Pitch').first().json.pitchText }}\n\nRate from 1 to 10:\ndemand = do people actually need this\naudience = how clearly the target customer is defined\ncompetition = how well it can stand out (10 = clear edge)\n\nVote \"INVEST\" or \"PASS\".\ncomment = 2 or 3 sentences on market fit.\nburn = one witty, light marketing roast line (no insults about people).\ntip = one concrete suggestion to make it market ready.\nLanguage for comment, burn and tip: {{ $('Prepare Pitch').first().json.lang }}.\n\nFormat:\n{\"demand\": 0, \"audience\": 0, \"competition\": 0, \"vote\": \"PASS\", \"comment\": \"\", \"burn\": \"\", \"tip\": \"\"}\n\nOutput rules: return one JSON object only, nothing before or after it, no code block.",
+        "batching": {}
+      },
+      "id": "d5ddfe99-318c-4a39-8746-05058b181cf4",
+      "name": "Growth Agent",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1040,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===== CONFIG =====\nconst FUND_MIN_AVG = 6.5;     // needs this average AND at least 2 INVEST votes\nconst ACQUIRE_MIN_AVG = 4.5;  // otherwise, above this the panel offers to buy the idea\n// ==================\nconst readJson = name => {\n  const raw = String($(name).first().json.text || '');\n  const hit = raw.match(/\\{[\\s\\S]*\\}/);\n  try { return JSON.parse(hit ? hit[0] : raw); } catch (err) { return { comment: raw.slice(0, 250), burn: 'Response unreadable', vote: 'PASS' }; }\n};\nconst n = v => Math.min(10, Math.max(1, Number(v) || 1));\nconst mean = arr => Math.round((arr.reduce((a, b) => a + b, 0) / arr.length) * 10) / 10;\n\nconst inv = readJson('Investor Agent');\nconst tec = readJson('Tech Lead Agent');\nconst gro = readJson('Growth Agent');\n\nconst judges = {\n  investor: { ...inv, score: mean([n(inv.market), n(inv.revenue), n(inv.risk)]), vote: String(inv.vote || 'PASS').toUpperCase().includes('INVEST') ? 'INVEST' : 'PASS' },\n  techLead: { ...tec, score: mean([n(tec.architecture), n(tec.feasibility), n(tec.innovation)]), vote: String(tec.vote || 'PASS').toUpperCase().includes('INVEST') ? 'INVEST' : 'PASS' },\n  growth:   { ...gro, score: mean([n(gro.demand), n(gro.audience), n(gro.competition)]), vote: String(gro.vote || 'PASS').toUpperCase().includes('INVEST') ? 'INVEST' : 'PASS' }\n};\nconst investVotes = Object.values(judges).filter(j => j.vote === 'INVEST').length;\nconst overall = mean([judges.investor.score, judges.techLead.score, judges.growth.score]);\n\nlet outcome = 'reject';\nif (investVotes >= 2 && overall >= FUND_MIN_AVG) outcome = 'fund';\nelse if (overall >= ACQUIRE_MIN_AVG) outcome = 'acquire';\n\nreturn [{ json: { ...$('Prepare Pitch').first().json, judges, investVotes, overall, outcome } }];"
+      },
+      "id": "1bc8f0b5-ae3e-4966-8cf8-b0a5e66bc832",
+      "name": "Tally Votes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1328,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You chair the Startup Pitch Arena panel. The panel has already voted. Write the closing statement and deal terms.\n\nPITCH\n{{ $json.pitchText }}\n\nInvestor ({{ $json.judges.investor.score }}/10, {{ $json.judges.investor.vote }}): {{ $json.judges.investor.comment }}\nTech Lead ({{ $json.judges.techLead.score }}/10, {{ $json.judges.techLead.vote }}): {{ $json.judges.techLead.comment }}\nGrowth ({{ $json.judges.growth.score }}/10, {{ $json.judges.growth.vote }}): {{ $json.judges.growth.comment }}\n\nOverall: {{ $json.overall }}/10 with {{ $json.investVotes }} of 3 INVEST votes.\nOutcome already decided: {{ $json.outcome }}\n\nOutcome meanings:\nfund = panel invests in the team. Propose amount in {{ $json.money }} and equity percent, and explain why.\nacquire = panel does not back the team but wants to buy the idea. Propose a price in {{ $json.money }} and explain why.\nreject = no deal at all. Explain why clearly and kindly.\n\nFill only the block for the decided outcome, keep other blocks as empty strings.\nheadline = one catchy line announcing the outcome.\nclosing_burns = two short funny closing roast lines (no insults about people).\nLanguage: {{ $json.lang }}. Avoid using dashes.\n\nFormat:\n{\"headline\": \"\", \"closing_burns\": [\"\", \"\"], \"fund\": {\"amount\": \"\", \"equity\": \"\", \"why\": \"\"}, \"acquire\": {\"price\": \"\", \"why\": \"\"}, \"reject\": {\"why\": \"\"}}\n\nOutput rules: return one JSON object only, nothing before or after it, no code block.",
+        "batching": {}
+      },
+      "id": "f22b9f52-ca17-403a-939e-487dd07083e5",
+      "name": "Deal Maker",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1568,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const base = $('Tally Votes').first().json;\nconst raw = String($input.first().json.text || '');\nconst hit = raw.match(/\\{[\\s\\S]*\\}/);\nlet d = {};\ntry { d = JSON.parse(hit ? hit[0] : raw); } catch (err) { d = {}; }\nlet terms = 'No deal';\nif (base.outcome === 'fund') terms = `${d.fund?.amount || '?'} for ${d.fund?.equity || '?'}`;\nif (base.outcome === 'acquire') terms = `Buyout at ${d.acquire?.price || '?'}`;\nreturn [{ json: {\n  ...base,\n  headline: d.headline || '',\n  burns: Array.isArray(d.closing_burns) ? d.closing_burns.filter(Boolean) : [],\n  fund: d.fund || {}, acquire: d.acquire || {}, reject: d.reject || {},\n  terms\n} }];"
+      },
+      "id": "d607bc92-99ba-4719-b93e-bf7423a64bcc",
+      "name": "Read Deal",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Pitch_Rankings",
+        "columns": {
+          "column": [
+            {
+              "name": "team_lead"
+            },
+            {
+              "name": "startup"
+            },
+            {
+              "name": "investor",
+              "type": "number"
+            },
+            {
+              "name": "tech_lead",
+              "type": "number"
+            },
+            {
+              "name": "growth",
+              "type": "number"
+            },
+            {
+              "name": "votes",
+              "type": "number"
+            },
+            {
+              "name": "overall",
+              "type": "number"
+            },
+            {
+              "name": "outcome"
+            },
+            {
+              "name": "terms"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "3a457b11-cb5c-4415-a345-7ffd32801c72",
+      "name": "Ensure Rankings Table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2048,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $('Read Deal').first().json;\nreturn [{ json: {\n  team_lead: r.teamLead,\n  startup: r.title,\n  investor: r.judges.investor.score,\n  tech_lead: r.judges.techLead.score,\n  growth: r.judges.growth.score,\n  votes: r.investVotes,\n  overall: r.overall,\n  outcome: r.outcome,\n  terms: r.terms\n} }];"
+      },
+      "id": "75aaf393-20f4-4afe-9074-a93b1d49f91a",
+      "name": "Rank Entry",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2272,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pitch_Rankings"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "c005e1cf-3ef2-47c2-9cd2-012277d17333",
+      "name": "Insert Ranking",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pitch_Rankings"
+        },
+        "returnAll": true
+      },
+      "id": "1979350e-edde-452e-9b02-603c67565c02",
+      "name": "Fetch Rankings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2704,
+        400
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const TAG = { fund: 'FUNDED', acquire: 'ACQUIRED', reject: 'NO DEAL' };\nconst list = $input.all().map(x => x.json).filter(x => x && x.startup !== undefined)\n  .sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0) || (Number(b.votes) || 0) - (Number(a.votes) || 0));\nconst me = $('Read Deal').first().json;\nconst position = list.findIndex(x => x.team_lead === me.teamLead && x.startup === me.title && Number(x.overall) === Number(me.overall)) + 1;\nconst row = (x, i) => `#${i + 1}  ${x.startup} by ${x.team_lead}  |  ${x.overall}/10  |  ${TAG[x.outcome] || x.outcome}`;\nreturn [{ json: { ...me, position, entries: list.length,\n  top3: list.slice(0, 3).map(row).join('\\n') || 'No entries yet',\n  top10: list.slice(0, 10).map(row).join('\\n') || 'No entries yet' } }];"
+      },
+      "id": "0fc018a0-1e3e-4e4d-9393-ee7e06cc5687",
+      "name": "Standings",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2928,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "114e578d-f6cb-4e39-bf0a-e91f4d5c7b2d",
+              "leftValue": "={{ $json.outcome }}",
+              "rightValue": "fund",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ef1496e0-dc10-4a00-9bcb-65037f4e2ca0",
+      "name": "Funded?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3152,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1acc5163-d9f2-4b03-b099-fa4924fbe589",
+              "leftValue": "={{ $json.outcome }}",
+              "rightValue": "acquire",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2f875dfe-08e9-4b57-8a53-84500d93a5bb",
+      "name": "Acquired?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const BADGE = \"\\ud83d\\ude80 FUNDED\";\nconst ACCENT = \"#7c3aed\";\nconst TERMS = `Investment: ${$json.fund.amount}\\nEquity: ${$json.fund.equity}\\nWhy: ${$json.fund.why}`;\nconst j = $json.judges;\nconst safe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst scoreboard = [\n  `Investor: ${j.investor.score}/10 (${j.investor.vote})`,\n  `Tech Lead: ${j.techLead.score}/10 (${j.techLead.vote})`,\n  `Growth: ${j.growth.score}/10 (${j.growth.vote})`\n].join('\\n');\nconst burns = [j.investor.burn, j.techLead.burn, j.growth.burn, ...($json.burns || [])].filter(Boolean);\nconst text = [\n  `${BADGE} | STARTUP PITCH ARENA`,\n  `${$json.title} by ${$json.teamLead}`,\n  `Overall ${$json.overall}/10, ${$json.investVotes}/3 votes to invest`,\n  $json.headline,\n  '',\n  TERMS,\n  '',\n  'JUDGES',\n  scoreboard,\n  '',\n  'BURNS',\n  ...burns.map(b => `> ${b}`),\n  '',\n  `Growth tip: ${j.growth.tip || ''}`,\n  '',\n  `RANKINGS (you are #${$json.position} of ${$json.entries})`,\n  $json.top3\n].join('\\n').slice(0, 1990);\n\nconst html = `<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>body{margin:0;padding:28px;background:#f5f3ff;font-family:Georgia,'Segoe UI',serif;color:#1f2937}\n.sheet{max-width:720px;margin:auto;background:#fff;border-radius:22px;box-shadow:0 10px 40px rgba(76,29,149,.15);overflow:hidden}\n.top{background:${ACCENT};color:#fff;padding:26px 30px}.top h1{margin:0;font-size:28px}.top p{margin:6px 0 0;opacity:.9}\n.body{padding:24px 30px}.big{font-size:52px;font-weight:700;color:${ACCENT}}\n.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}\n.judge{background:#f9fafb;border:1px solid #e5e7eb;border-radius:14px;padding:12px;text-align:center}\n.judge b{display:block;font-size:22px}.panel{background:#f9fafb;border-left:5px solid ${ACCENT};border-radius:10px;padding:14px 16px;margin:14px 0;white-space:pre-wrap;line-height:1.55}\nh2{font-size:15px;text-transform:uppercase;letter-spacing:2px;color:#6b7280;margin:22px 0 4px}</style></head>\n<body><div class=\"sheet\"><div class=\"top\"><h1>${safe(BADGE)}</h1><p>${safe($json.title)} by ${safe($json.teamLead)}</p></div>\n<div class=\"body\"><div class=\"big\">${$json.overall}/10</div><div>${safe($json.headline)}</div>\n<div class=\"grid\"><div class=\"judge\">Investor<b>${j.investor.score}</b>${j.investor.vote}</div>\n<div class=\"judge\">Tech Lead<b>${j.techLead.score}</b>${j.techLead.vote}</div>\n<div class=\"judge\">Growth<b>${j.growth.score}</b>${j.growth.vote}</div></div>\n<div class=\"panel\">${safe(TERMS)}</div>\n<h2>What the judges said</h2><div class=\"panel\">Investor: ${safe(j.investor.comment)}\n\nTech Lead: ${safe(j.techLead.comment)}\n\nGrowth: ${safe(j.growth.comment)}</div>\n<h2>Burns</h2><div class=\"panel\">${safe(burns.join('\\n'))}</div>\n<h2>Growth tip</h2><div class=\"panel\">${safe(j.growth.tip)}</div>\n<h2>Rankings, you are #${$json.position} of ${$json.entries}</h2><div class=\"panel\">${safe($json.top10)}</div>\n</div></div></body></html>`;\nreturn [{ json: { text, html } }];"
+      },
+      "id": "1cea318f-aa3f-4d4b-b6ef-2747db1fc980",
+      "name": "Funding Card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const BADGE = \"\\ud83d\\udcbc IDEA ACQUIRED\";\nconst ACCENT = \"#0891b2\";\nconst TERMS = `Buyout price: ${$json.acquire.price}\\nWhy: ${$json.acquire.why}`;\nconst j = $json.judges;\nconst safe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst scoreboard = [\n  `Investor: ${j.investor.score}/10 (${j.investor.vote})`,\n  `Tech Lead: ${j.techLead.score}/10 (${j.techLead.vote})`,\n  `Growth: ${j.growth.score}/10 (${j.growth.vote})`\n].join('\\n');\nconst burns = [j.investor.burn, j.techLead.burn, j.growth.burn, ...($json.burns || [])].filter(Boolean);\nconst text = [\n  `${BADGE} | STARTUP PITCH ARENA`,\n  `${$json.title} by ${$json.teamLead}`,\n  `Overall ${$json.overall}/10, ${$json.investVotes}/3 votes to invest`,\n  $json.headline,\n  '',\n  TERMS,\n  '',\n  'JUDGES',\n  scoreboard,\n  '',\n  'BURNS',\n  ...burns.map(b => `> ${b}`),\n  '',\n  `Growth tip: ${j.growth.tip || ''}`,\n  '',\n  `RANKINGS (you are #${$json.position} of ${$json.entries})`,\n  $json.top3\n].join('\\n').slice(0, 1990);\n\nconst html = `<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>body{margin:0;padding:28px;background:#f5f3ff;font-family:Georgia,'Segoe UI',serif;color:#1f2937}\n.sheet{max-width:720px;margin:auto;background:#fff;border-radius:22px;box-shadow:0 10px 40px rgba(76,29,149,.15);overflow:hidden}\n.top{background:${ACCENT};color:#fff;padding:26px 30px}.top h1{margin:0;font-size:28px}.top p{margin:6px 0 0;opacity:.9}\n.body{padding:24px 30px}.big{font-size:52px;font-weight:700;color:${ACCENT}}\n.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}\n.judge{background:#f9fafb;border:1px solid #e5e7eb;border-radius:14px;padding:12px;text-align:center}\n.judge b{display:block;font-size:22px}.panel{background:#f9fafb;border-left:5px solid ${ACCENT};border-radius:10px;padding:14px 16px;margin:14px 0;white-space:pre-wrap;line-height:1.55}\nh2{font-size:15px;text-transform:uppercase;letter-spacing:2px;color:#6b7280;margin:22px 0 4px}</style></head>\n<body><div class=\"sheet\"><div class=\"top\"><h1>${safe(BADGE)}</h1><p>${safe($json.title)} by ${safe($json.teamLead)}</p></div>\n<div class=\"body\"><div class=\"big\">${$json.overall}/10</div><div>${safe($json.headline)}</div>\n<div class=\"grid\"><div class=\"judge\">Investor<b>${j.investor.score}</b>${j.investor.vote}</div>\n<div class=\"judge\">Tech Lead<b>${j.techLead.score}</b>${j.techLead.vote}</div>\n<div class=\"judge\">Growth<b>${j.growth.score}</b>${j.growth.vote}</div></div>\n<div class=\"panel\">${safe(TERMS)}</div>\n<h2>What the judges said</h2><div class=\"panel\">Investor: ${safe(j.investor.comment)}\n\nTech Lead: ${safe(j.techLead.comment)}\n\nGrowth: ${safe(j.growth.comment)}</div>\n<h2>Burns</h2><div class=\"panel\">${safe(burns.join('\\n'))}</div>\n<h2>Growth tip</h2><div class=\"panel\">${safe(j.growth.tip)}</div>\n<h2>Rankings, you are #${$json.position} of ${$json.entries}</h2><div class=\"panel\">${safe($json.top10)}</div>\n</div></div></body></html>`;\nreturn [{ json: { text, html } }];"
+      },
+      "id": "2f862a3a-3824-4a7c-83f4-431a31ea6d67",
+      "name": "Acquisition Card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const BADGE = \"\\ud83d\\udeab NO DEAL\";\nconst ACCENT = \"#dc2626\";\nconst TERMS = `Why not: ${$json.reject.why}`;\nconst j = $json.judges;\nconst safe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst scoreboard = [\n  `Investor: ${j.investor.score}/10 (${j.investor.vote})`,\n  `Tech Lead: ${j.techLead.score}/10 (${j.techLead.vote})`,\n  `Growth: ${j.growth.score}/10 (${j.growth.vote})`\n].join('\\n');\nconst burns = [j.investor.burn, j.techLead.burn, j.growth.burn, ...($json.burns || [])].filter(Boolean);\nconst text = [\n  `${BADGE} | STARTUP PITCH ARENA`,\n  `${$json.title} by ${$json.teamLead}`,\n  `Overall ${$json.overall}/10, ${$json.investVotes}/3 votes to invest`,\n  $json.headline,\n  '',\n  TERMS,\n  '',\n  'JUDGES',\n  scoreboard,\n  '',\n  'BURNS',\n  ...burns.map(b => `> ${b}`),\n  '',\n  `Growth tip: ${j.growth.tip || ''}`,\n  '',\n  `RANKINGS (you are #${$json.position} of ${$json.entries})`,\n  $json.top3\n].join('\\n').slice(0, 1990);\n\nconst html = `<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>body{margin:0;padding:28px;background:#f5f3ff;font-family:Georgia,'Segoe UI',serif;color:#1f2937}\n.sheet{max-width:720px;margin:auto;background:#fff;border-radius:22px;box-shadow:0 10px 40px rgba(76,29,149,.15);overflow:hidden}\n.top{background:${ACCENT};color:#fff;padding:26px 30px}.top h1{margin:0;font-size:28px}.top p{margin:6px 0 0;opacity:.9}\n.body{padding:24px 30px}.big{font-size:52px;font-weight:700;color:${ACCENT}}\n.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}\n.judge{background:#f9fafb;border:1px solid #e5e7eb;border-radius:14px;padding:12px;text-align:center}\n.judge b{display:block;font-size:22px}.panel{background:#f9fafb;border-left:5px solid ${ACCENT};border-radius:10px;padding:14px 16px;margin:14px 0;white-space:pre-wrap;line-height:1.55}\nh2{font-size:15px;text-transform:uppercase;letter-spacing:2px;color:#6b7280;margin:22px 0 4px}</style></head>\n<body><div class=\"sheet\"><div class=\"top\"><h1>${safe(BADGE)}</h1><p>${safe($json.title)} by ${safe($json.teamLead)}</p></div>\n<div class=\"body\"><div class=\"big\">${$json.overall}/10</div><div>${safe($json.headline)}</div>\n<div class=\"grid\"><div class=\"judge\">Investor<b>${j.investor.score}</b>${j.investor.vote}</div>\n<div class=\"judge\">Tech Lead<b>${j.techLead.score}</b>${j.techLead.vote}</div>\n<div class=\"judge\">Growth<b>${j.growth.score}</b>${j.growth.vote}</div></div>\n<div class=\"panel\">${safe(TERMS)}</div>\n<h2>What the judges said</h2><div class=\"panel\">Investor: ${safe(j.investor.comment)}\n\nTech Lead: ${safe(j.techLead.comment)}\n\nGrowth: ${safe(j.growth.comment)}</div>\n<h2>Burns</h2><div class=\"panel\">${safe(burns.join('\\n'))}</div>\n<h2>Growth tip</h2><div class=\"panel\">${safe(j.growth.tip)}</div>\n<h2>Rankings, you are #${$json.position} of ${$json.entries}</h2><div class=\"panel\">${safe($json.top10)}</div>\n</div></div></body></html>`;\nreturn [{ json: { text, html } }];"
+      },
+      "id": "6c2e2a4e-5fe1-4aa8-bd7b-aa7f624665ca",
+      "name": "Rejection Card",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "completion",
+        "respondWith": "showText",
+        "responseText": "={{ $json.html }}"
+      },
+      "id": "f55b6cdc-6071-42aa-904e-b08db570efc1",
+      "name": "Result Screen",
+      "type": "n8n-nodes-base.form",
+      "typeVersion": 1,
+      "position": [
+        3888,
+        480
+      ],
+      "webhookId": "1ebb7f04-790c-41e9-bb50-9984b85870ae"
+    },
+    {
+      "parameters": {
+        "path": "pitch-rankings",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "e144e6bf-0362-47f8-b8bd-293d97771b07",
+      "name": "Rankings Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1008
+      ],
+      "webhookId": "15475503-c9e8-403b-b3b8-435510fede31"
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "Pitch_Rankings",
+        "columns": {
+          "column": [
+            {
+              "name": "team_lead"
+            },
+            {
+              "name": "startup"
+            },
+            {
+              "name": "investor",
+              "type": "number"
+            },
+            {
+              "name": "tech_lead",
+              "type": "number"
+            },
+            {
+              "name": "growth",
+              "type": "number"
+            },
+            {
+              "name": "votes",
+              "type": "number"
+            },
+            {
+              "name": "overall",
+              "type": "number"
+            },
+            {
+              "name": "outcome"
+            },
+            {
+              "name": "terms"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "65819a3c-3700-4e6d-83fc-78eb9782c23c",
+      "name": "Ensure Table (Page)",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Pitch_Rankings"
+        },
+        "returnAll": true
+      },
+      "id": "b35863e4-6300-4a7f-b9aa-6145a1fb1d33",
+      "name": "Read All Rankings",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        1008
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const TAG = { fund: 'FUNDED', acquire: 'ACQUIRED', reject: 'NO DEAL' };\nconst list = $input.all().map(x => x.json).filter(x => x && x.startup !== undefined)\n  .sort((a, b) => (Number(b.overall) || 0) - (Number(a.overall) || 0) || (Number(b.votes) || 0) - (Number(a.votes) || 0));\nconst safe = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst pill = { fund: '#7c3aed', acquire: '#0891b2', reject: '#dc2626' };\nconst cards = list.map((x, i) => `<div class=\"row\"><div class=\"pos\">${i + 1}</div>\n<div class=\"info\"><b>${safe(x.startup)}</b><span>${safe(x.team_lead)}</span></div>\n<div class=\"nums\">INV ${x.investor} · TECH ${x.tech_lead} · GRW ${x.growth} · ${x.votes}/3 votes</div>\n<div class=\"ovr\">${x.overall}</div><div class=\"tag\" style=\"background:${pill[x.outcome] || '#6b7280'}\">${TAG[x.outcome] || safe(x.outcome)}</div></div>`).join('');\nconst html = `<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Pitch Arena Rankings</title>\n<style>body{margin:0;padding:30px;background:#f5f3ff;font-family:'Segoe UI',system-ui,sans-serif;color:#1f2937}\n.wrap{max-width:900px;margin:auto}h1{margin:0;color:#4c1d95}p{color:#6b7280}\n.row{display:flex;align-items:center;gap:14px;background:#fff;border-radius:16px;padding:14px 18px;margin:10px 0;box-shadow:0 4px 14px rgba(76,29,149,.08)}\n.pos{width:38px;height:38px;border-radius:50%;background:#ede9fe;color:#4c1d95;font-weight:700;display:flex;align-items:center;justify-content:center}\n.info{flex:1}.info span{display:block;color:#6b7280;font-size:13px}.nums{color:#6b7280;font-size:13px}\n.ovr{font-size:26px;font-weight:700;color:#4c1d95;width:60px;text-align:right}\n.tag{color:#fff;font-size:12px;font-weight:700;padding:6px 10px;border-radius:999px}</style></head>\n<body><div class=\"wrap\"><h1>Startup Pitch Arena Rankings</h1><p>${list.length} pitches judged so far. Refresh to see new entries.</p>\n${cards || '<p>No pitches yet. Be the first!</p>'}</div></body></html>`;\nreturn [{ json: { html } }];"
+      },
+      "id": "5a4fa8ac-0592-4ee3-b4f5-28937f3077a6",
+      "name": "Rankings HTML",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "da168ee5-f90e-40be-acab-a29dfcced7f3",
+      "name": "Send Rankings Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        1008
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### Startup Pitch Arena\n1. Add Google Gemini credential to the 4 Gemini nodes\n2. Notify Telegram: bot token credential + chat ID\n3. Notify Discord: webhook credential\n4. Save and Activate\n\nRankings page: /webhook/pitch-rankings\nData table *Pitch_Rankings* is created automatically.\nTune language, currency and thresholds in Prepare Pitch and Tally Votes.",
+        "height": 300,
+        "width": 380,
+        "color": 6
+      },
+      "id": "6dc36b68-51e8-4b0f-9a3e-268bb259f9dc",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        880,
+        1808
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        608
+      ],
+      "id": "19521a85-112c-4150-86bd-4c9dab7a6230",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PTSa4NQjHGMnXHUQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        704,
+        608
+      ],
+      "id": "bda8bf91-00a0-497c-a094-7fc94920218b",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PTSa4NQjHGMnXHUQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        608
+      ],
+      "id": "3ae4ae34-ce2f-4bb2-b254-e63811f09f2d",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PTSa4NQjHGMnXHUQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        1504,
+        608
+      ],
+      "id": "5f54bd30-0bbe-4000-9b7d-73d0a8877be0",
+      "name": "Google Gemini Chat Model3",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "PTSa4NQjHGMnXHUQ",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Pitch Submission": {
+      "main": [
+        [
+          {
+            "node": "Prepare Pitch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Pitch": {
+      "main": [
+        [
+          {
+            "node": "Investor Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Investor Agent": {
+      "main": [
+        [
+          {
+            "node": "Tech Lead Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tech Lead Agent": {
+      "main": [
+        [
+          {
+            "node": "Growth Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Growth Agent": {
+      "main": [
+        [
+          {
+            "node": "Tally Votes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tally Votes": {
+      "main": [
+        [
+          {
+            "node": "Deal Maker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deal Maker": {
+      "main": [
+        [
+          {
+            "node": "Read Deal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Deal": {
+      "main": [
+        [
+          {
+            "node": "Ensure Rankings Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Rankings Table": {
+      "main": [
+        [
+          {
+            "node": "Rank Entry",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rank Entry": {
+      "main": [
+        [
+          {
+            "node": "Insert Ranking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Ranking": {
+      "main": [
+        [
+          {
+            "node": "Fetch Rankings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Rankings": {
+      "main": [
+        [
+          {
+            "node": "Standings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Standings": {
+      "main": [
+        [
+          {
+            "node": "Funded?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Funded?": {
+      "main": [
+        [
+          {
+            "node": "Funding Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Acquired?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquired?": {
+      "main": [
+        [
+          {
+            "node": "Acquisition Card",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejection Card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Funding Card": {
+      "main": [
+        [
+          {
+            "node": "Result Screen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Acquisition Card": {
+      "main": [
+        [
+          {
+            "node": "Result Screen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rejection Card": {
+      "main": [
+        [
+          {
+            "node": "Result Screen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rankings Page": {
+      "main": [
+        [
+          {
+            "node": "Ensure Table (Page)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ensure Table (Page)": {
+      "main": [
+        [
+          {
+            "node": "Read All Rankings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read All Rankings": {
+      "main": [
+        [
+          {
+            "node": "Rankings HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rankings HTML": {
+      "main": [
+        [
+          {
+            "node": "Send Rankings Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Investor Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Tech Lead Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Growth Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Deal Maker",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "01e9e2e2-2503-4db7-b87f-ecf7f9f3ead4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "1462dc7989ee2318f1799856f297a82e2579c6a988e1e7bd28306871fe2d48ce"
+  },
+  "nodeGroups": [],
+  "id": "kHyW1ZMR2m6cxfIQ",
+  "tags": []
+}
